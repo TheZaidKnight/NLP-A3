@@ -5,80 +5,104 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Forecast Results - {{ ticker }}</title>
     <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg-start: #5b7cfa;
+            --bg-end: #7b42f6;
+            --glass: rgba(255,255,255,0.08);
+            --panel: rgba(255,255,255,0.16);
+            --text: #ffffff;
+            --muted: #cfd7ff;
+            --good: #7CFFCB;
+            --bad: #FF7C98;
+            --input-border: rgba(255,255,255,0.18);
+            --shadow: 0 10px 28px rgba(0,0,0,0.25);
+        }
+
+        @media (prefers-color-scheme: light) {
+            :root {
+                --glass: rgba(255,255,255,0.7);
+                --panel: rgba(255,255,255,0.92);
+                --text: #1b1f3b;
+                --muted: #5b6b92;
+                --input-border: rgba(27,31,59,0.12);
+                --shadow: 0 12px 30px rgba(0,0,0,0.12);
+            }
+        }
+
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            margin: 0;
-            padding: 20px;
-            background-color: #f5f5f5;
+            padding: 28px;
+            background: radial-gradient(1200px 800px at 15% 10%, rgba(255,255,255,0.08), transparent 40%),
+                        radial-gradient(1200px 800px at 85% 90%, rgba(255,255,255,0.06), transparent 40%),
+                        linear-gradient(135deg, var(--bg-start) 0%, var(--bg-end) 100%);
+            color: var(--text);
         }
         .container {
             max-width: 1200px;
             margin: 0 auto;
-            background: white;
-            padding: 30px;
-            border-radius: 10px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            background: var(--glass);
+            padding: 28px;
+            border-radius: 16px;
+            box-shadow: var(--shadow);
+            border: 1px solid var(--input-border);
+            backdrop-filter: blur(14px) saturate(140%);
         }
-        h1 {
-            color: #333;
-            text-align: center;
-            margin-bottom: 30px;
-        }
+        h1 { text-align: center; margin-bottom: 10px; font-weight: 700; letter-spacing: 0.2px; }
+        .subhead { text-align: center; color: var(--muted); margin-bottom: 24px; font-size: 0.98em; }
         .ticker-header {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            padding: 20px;
-            border-radius: 8px;
+            background: linear-gradient(135deg, rgba(109,168,255,0.35) 0%, rgba(127,103,255,0.35) 100%);
+            color: var(--text);
+            padding: 18px;
+            border-radius: 12px;
             text-align: center;
-            margin-bottom: 30px;
+            margin-bottom: 24px;
+            border: 1px solid var(--input-border);
         }
         .predictions-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 20px;
-            margin-bottom: 30px;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 18px;
+            margin-bottom: 26px;
         }
         .prediction-card {
-            background: #f8f9fa;
+            background: var(--panel);
             padding: 20px;
-            border-radius: 8px;
+            border-radius: 14px;
             text-align: center;
-            border-left: 4px solid #007bff;
+            border: 1px solid var(--input-border);
         }
-        .prediction-card h3 {
-            margin: 0 0 10px 0;
-            color: #333;
-        }
-        .prediction-value {
-            font-size: 24px;
-            font-weight: bold;
-            color: #28a745;
-        }
+        .prediction-card h3 { margin: 0 0 10px 0; }
+        .prediction-value { font-size: 26px; font-weight: 800; color: var(--good); }
+        .prediction-change { font-size: 14px; margin-top: 4px; }
         .chart-container {
-            margin: 30px 0;
-            padding: 20px;
-            background: #f8f9fa;
-            border-radius: 8px;
+            margin: 26px 0;
+            padding: 18px;
+            background: var(--panel);
+            border-radius: 14px;
+            border: 1px solid var(--input-border);
         }
         .back-button {
             display: inline-block;
-            background: #007bff;
+            background: linear-gradient(135deg, #6da8ff 0%, #7f67ff 100%);
             color: white;
-            padding: 12px 24px;
+            padding: 12px 20px;
             text-decoration: none;
-            border-radius: 5px;
-            margin-top: 20px;
-            transition: background-color 0.3s;
+            border-radius: 10px;
+            margin-top: 10px;
+            transition: transform 0.08s ease, filter 0.2s ease;
+            box-shadow: 0 10px 22px rgba(93, 120, 255, 0.35);
         }
-        .back-button:hover {
-            background: #0056b3;
-        }
+        .back-button:hover { filter: brightness(1.05); }
+        .back-button:active { transform: translateY(1px); }
         .error-message {
-            background: #f8d7da;
-            color: #721c24;
-            padding: 15px;
-            border-radius: 5px;
-            margin: 20px 0;
+            background: rgba(220,53,69,0.15);
+            color: #ffd8dd;
+            padding: 14px;
+            border-radius: 10px;
+            margin: 18px 0;
+            border: 1px solid rgba(220,53,69,0.35);
         }
     </style>
 </head>
@@ -86,7 +110,7 @@
     <div class="container">
         <div class="ticker-header">
             <h1>Forecast Results for {{ ticker }}</h1>
-            <p>Current Price: {{ current_price }} | Historical Data: {{ days_history }} days | Forecast: {{ forecast_horizon }} {{ 'hours' if horizon_unit == 'hours' else 'days' }}</p>
+            <p class="subhead">Current Price: {{ current_price }} · Historical: {{ days_history }} days · Forecast: {{ forecast_horizon }} {{ 'hours' if horizon_unit == 'hours' else 'days' }}</p>
         </div>
         
         {% if predictions %}
@@ -96,7 +120,7 @@
                 <h3>{{ model }} Forecast</h3>
                 <div class="prediction-value">{{ prediction }}</div>
                 {% if prediction_changes %}
-                <div class="prediction-change" style="font-size: 16px; color: {% if prediction_changes[model].startswith('+') %}#28a745{% else %}#dc3545{% endif %};">
+                <div class="prediction-change" style="color: {% if prediction_changes[model].startswith('+') %}#7CFFCB{% else %}#FF7C98{% endif %};">
                     {{ prediction_changes[model] }}
                 </div>
                 {% endif %}
@@ -106,95 +130,95 @@
         
         <!-- Model Performance Metrics -->
         {% if arima_metrics and lstm_metrics %}
-        <div class="metrics-container" style="margin: 30px 0;">
-            <h3 style="text-align: center; margin-bottom: 20px;">Model Performance Metrics</h3>
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px;">
-                <div style="background: #f8f9fa; padding: 20px; border-radius: 8px;">
+        <div class="metrics-container" style="margin: 26px 0;">
+            <h3 style="text-align: center; margin-bottom: 16px;">Model Performance Metrics</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px;">
+                <div style="background: var(--panel); padding: 18px; border-radius: 12px; border: 1px solid var(--input-border);">
                     <h4 style="color: #333; margin-bottom: 15px;">ARIMA Model</h4>
                     <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
                         <div style="text-align: center;">
-                            <div style="font-weight: bold; color: #007bff;">RMSE</div>
+                            <div style="font-weight: bold; color: #7f67ff;">RMSE</div>
                             <div>{{ "%.4f"|format(arima_metrics.RMSE) }}</div>
                         </div>
                         <div style="text-align: center;">
-                            <div style="font-weight: bold; color: #007bff;">MAE</div>
+                            <div style="font-weight: bold; color: #7f67ff;">MAE</div>
                             <div>{{ "%.4f"|format(arima_metrics.MAE) }}</div>
                         </div>
                         <div style="text-align: center;">
-                            <div style="font-weight: bold; color: #007bff;">MAPE</div>
+                            <div style="font-weight: bold; color: #7f67ff;">MAPE</div>
                             <div>{{ "%.2f"|format(arima_metrics.MAPE) }}%</div>
                         </div>
                     </div>
                 </div>
-                <div style="background: #f8f9fa; padding: 20px; border-radius: 8px;">
+                <div style="background: var(--panel); padding: 18px; border-radius: 12px; border: 1px solid var(--input-border);">
                     <h4 style="color: #333; margin-bottom: 15px;">LSTM Model</h4>
                     <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
                         <div style="text-align: center;">
-                            <div style="font-weight: bold; color: #28a745;">RMSE</div>
+                            <div style="font-weight: bold; color: #7CFFCB;">RMSE</div>
                             <div>{{ "%.4f"|format(lstm_metrics.RMSE) }}</div>
                         </div>
                         <div style="text-align: center;">
-                            <div style="font-weight: bold; color: #28a745;">MAE</div>
+                            <div style="font-weight: bold; color: #7CFFCB;">MAE</div>
                             <div>{{ "%.4f"|format(lstm_metrics.MAE) }}</div>
                         </div>
                         <div style="text-align: center;">
-                            <div style="font-weight: bold; color: #28a745;">MAPE</div>
+                            <div style="font-weight: bold; color: #7CFFCB;">MAPE</div>
                             <div>{{ "%.2f"|format(lstm_metrics.MAPE) }}%</div>
                         </div>
                     </div>
                 </div>
                 {% if ma_metrics %}
-                <div style="background: #f8f9fa; padding: 20px; border-radius: 8px;">
+                <div style="background: var(--panel); padding: 18px; border-radius: 12px; border: 1px solid var(--input-border);">
                     <h4 style="color: #333; margin-bottom: 15px;">Moving Average</h4>
                     <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
                         <div style="text-align: center;">
-                            <div style="font-weight: bold; color: #6c757d;">RMSE</div>
+                            <div style="font-weight: bold; color: #9aa4c1;">RMSE</div>
                             <div>{{ "%.4f"|format(ma_metrics.RMSE) }}</div>
                         </div>
                         <div style="text-align: center;">
-                            <div style="font-weight: bold; color: #6c757d;">MAE</div>
+                            <div style="font-weight: bold; color: #9aa4c1;">MAE</div>
                             <div>{{ "%.4f"|format(ma_metrics.MAE) }}</div>
                         </div>
                         <div style="text-align: center;">
-                            <div style="font-weight: bold; color: #6c757d;">MAPE</div>
+                            <div style="font-weight: bold; color: #9aa4c1;">MAPE</div>
                             <div>{{ "%.2f"|format(ma_metrics.MAPE) }}%</div>
                         </div>
                     </div>
                 </div>
                 {% endif %}
                 {% if gru_metrics %}
-                <div style="background: #f8f9fa; padding: 20px; border-radius: 8px;">
+                <div style="background: var(--panel); padding: 18px; border-radius: 12px; border: 1px solid var(--input-border);">
                     <h4 style="color: #333; margin-bottom: 15px;">GRU Model</h4>
                     <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
                         <div style="text-align: center;">
-                            <div style="font-weight: bold; color: #17a2b8;">RMSE</div>
+                            <div style="font-weight: bold; color: #7fd8ff;">RMSE</div>
                             <div>{{ "%.4f"|format(gru_metrics.RMSE) }}</div>
                         </div>
                         <div style="text-align: center;">
-                            <div style="font-weight: bold; color: #17a2b8;">MAE</div>
+                            <div style="font-weight: bold; color: #7fd8ff;">MAE</div>
                             <div>{{ "%.4f"|format(gru_metrics.MAE) }}</div>
                         </div>
                         <div style="text-align: center;">
-                            <div style="font-weight: bold; color: #17a2b8;">MAPE</div>
+                            <div style="font-weight: bold; color: #7fd8ff;">MAPE</div>
                             <div>{{ "%.2f"|format(gru_metrics.MAPE) }}%</div>
                         </div>
                     </div>
                 </div>
                 {% endif %}
                 {% if ensemble_metrics %}
-                <div style="background: #f8f9fa; padding: 20px; border-radius: 8px;">
+                <div style="background: var(--panel); padding: 18px; border-radius: 12px; border: 1px solid var(--input-border);">
                     <h4 style="color: #333; margin-bottom: 15px;">Ensemble</h4>
                     <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
                         <div style="text-align: center;">
-                            <div style="font-weight: bold; color: #343a40;">RMSE</div>
+                            <div style="font-weight: bold; color: #b2b7c8;">RMSE</div>
                             <div>{{ "%.4f"|format(ensemble_metrics.RMSE) }}</div>
                         </div>
                         <div style="text-align: center;">
-                            <div style="font-weight: bold; color: #343a40;">MAE</div>
+                            <div style="font-weight: bold; color: #b2b7c8;">MAE</div>
                             <div>{{ "%.4f"|format(ensemble_metrics.MAE) }}</div>
                         </div>
                         <div style="text-align: center;">
-                            <div style="font-weight: bold; color: #343a40;">MAPE</div>
+                            <div style="font-weight: bold; color: #b2b7c8;">MAPE</div>
                             <div>{{ "%.2f"|format(ensemble_metrics.MAPE) }}%</div>
                         </div>
                     </div>

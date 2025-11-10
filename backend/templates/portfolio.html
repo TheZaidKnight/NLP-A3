@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portfolio Management</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; padding: 20px; background: #f4f7f6; color: #333; }
+        .container { max-width: 1200px; margin: 0 auto; background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        h1, h2 { text-align: center; color: #2c3e50; }
+        .nav { text-align: center; margin-bottom: 20px; }
+        .nav a { text-decoration: none; background: #5b7cfa; color: white; padding: 10px 15px; border-radius: 5px; margin: 0 5px; }
+        .chart-container { margin-top: 20px; border: 1px solid #ddd; border-radius: 8px; padding: 10px; }
+        .holdings { margin-top: 20px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px; border: 1px solid #ddd; text-align: left; }
+        th { background-color: #f9f9f9; }
+    </style>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <h1>Portfolio Management</h1>
+        
+        <div class="nav">
+            <a href="/">Home (New Forecast)</a>
+            <a href="/dashboard">Monitoring Dashboard</a>
+            <a href="/portfolio">Portfolio</a>
+        </div>
+        
+        <h2>Portfolio Value Over Time</h2>
+        <div class="chart-container">
+            {{ portfolio_chart_html|safe }}
+        </div>
+        
+        <div class="holdings">
+            <h2>Current Holdings</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Ticker</th>
+                        <th>Quantity</th>
+                        <th>Current Price</th>
+                        <th>Total Value</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for holding in current_holdings %}
+                    <tr>
+                        <td>{{ holding.ticker }}</td>
+                        <td>{{ "%.4f"|format(holding.quantity) }}</td>
+                        <td>${{ "%.2f"|format(holding.current_price) }}</td>
+                        <td>${{ "%.2f"|format(holding.quantity * holding.current_price) }}</td>
+                    </tr>
+                    {% endfor %}
+                    <tr>
+                        <td colspan="3" style="text-align: right; font-weight: bold;">TOTAL VALUE</td>
+                        <td style="font-weight: bold;">${{ "%.2f"|format(total_portfolio_value) }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</body>
+</html>

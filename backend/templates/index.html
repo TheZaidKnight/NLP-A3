@@ -5,173 +5,178 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Stock Price Forecaster</title>
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg-start: #5b7cfa;
+            --bg-end: #7b42f6;
+            --glass: rgba(255,255,255,0.08);
+            --card: rgba(255,255,255,0.16);
+            --text: #ffffff;
+            --muted: #cfd7ff;
+            --accent: #8ab4ff;
+            --input-border: rgba(255,255,255,0.25);
+            --focus: #9ec5ff;
+            --shadow: 0 10px 30px rgba(0,0,0,0.25);
         }
-        
+
+        @media (prefers-color-scheme: light) {
+            :root {
+                --glass: rgba(255,255,255,0.65);
+                --card: rgba(255,255,255,0.9);
+                --text: #1b1f3b;
+                --muted: #5b6b92;
+                --accent: #5b7cfa;
+                --input-border: rgba(27,31,59,0.15);
+                --focus: #5b7cfa;
+                --shadow: 0 15px 35px rgba(0,0,0,0.12);
+            }
+        }
+
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             min-height: 100vh;
             display: flex;
             align-items: center;
             justify-content: center;
-            padding: 20px;
+            padding: 28px;
+            color: var(--text);
+            background: radial-gradient(1200px 800px at 10% 10%, rgba(255,255,255,0.08), transparent 40%),
+                        radial-gradient(1200px 800px at 90% 90%, rgba(255,255,255,0.06), transparent 40%),
+                        linear-gradient(135deg, var(--bg-start) 0%, var(--bg-end) 100%);
         }
-        
+
         .container {
-            background: white;
-            padding: 40px;
-            border-radius: 15px;
-            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
             width: 100%;
-            max-width: 500px;
+            max-width: 560px;
+            background: var(--glass);
+            padding: 40px 34px;
+            border-radius: 18px;
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(16px) saturate(140%);
+            border: 1px solid rgba(255,255,255,0.2);
         }
-        
+
         h1 {
             text-align: center;
-            color: #333;
-            margin-bottom: 30px;
-            font-size: 2.5em;
-            font-weight: 300;
+            color: var(--text);
+            margin-bottom: 18px;
+            font-size: 2.2em;
+            font-weight: 600;
+            letter-spacing: 0.2px;
         }
-        
-        .form-group {
-            margin-bottom: 25px;
+
+        .subtitle {
+            text-align: center;
+            color: var(--muted);
+            margin-bottom: 26px;
+            font-size: 0.98em;
         }
-        
+
+        .form-group { margin-bottom: 22px; }
+
         label {
             display: block;
-            margin-bottom: 8px;
-            color: #555;
-            font-weight: 500;
+            margin-bottom: 9px;
+            color: var(--muted);
+            font-weight: 600;
+            letter-spacing: 0.2px;
         }
-        
-        input[type="text"], input[type="number"] {
+
+        input[type="text"], input[type="number"], select {
             width: 100%;
-            padding: 12px 15px;
-            border: 2px solid #e1e5e9;
-            border-radius: 8px;
+            padding: 13px 14px;
+            border-radius: 12px;
+            border: 1.5px solid var(--input-border);
+            background: var(--card);
+            color: var(--text);
             font-size: 16px;
-            transition: border-color 0.3s ease;
-        }
-        
-        input[type="text"]:focus, input[type="number"]:focus {
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.05s ease;
             outline: none;
-            border-color: #667eea;
         }
-        
+
+        input::placeholder { color: rgba(255,255,255,0.65); }
+        @media (prefers-color-scheme: light) { input::placeholder { color: #8590b3; } }
+
+        input[type="text"]:focus, input[type="number"]:focus, select:focus {
+            border-color: var(--focus);
+            box-shadow: 0 0 0 4px rgba(138,180,255,0.25);
+        }
+
         .submit-btn {
             width: 100%;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: linear-gradient(135deg, #6da8ff 0%, #7f67ff 100%);
             color: white;
-            padding: 15px;
+            padding: 14px 16px;
             border: none;
-            border-radius: 8px;
-            font-size: 18px;
-            font-weight: 500;
+            border-radius: 12px;
+            font-size: 17px;
+            font-weight: 700;
             cursor: pointer;
-            transition: transform 0.2s ease;
+            transition: transform 0.08s ease, filter 0.2s ease, box-shadow 0.2s ease;
+            box-shadow: 0 12px 22px rgba(93, 120, 255, 0.4);
         }
-        
-        .submit-btn:hover {
-            transform: translateY(-2px);
-        }
-        
-        .submit-btn:active {
-            transform: translateY(0);
-        }
-        
-        .help-text {
-            font-size: 14px;
-            color: #666;
-            margin-top: 5px;
-        }
-        
+
+        .submit-btn:hover { filter: brightness(1.05); }
+        .submit-btn:active { transform: translateY(1px); }
+
+        .help-text { font-size: 13px; color: var(--muted); margin-top: 7px; }
+
         .examples {
-            background: #f8f9fa;
-            padding: 20px;
-            border-radius: 8px;
-            margin-top: 20px;
+            background: var(--card);
+            padding: 18px;
+            border-radius: 12px;
+            margin-top: 22px;
+            border: 1px solid var(--input-border);
         }
-        
-        .examples h3 {
-            color: #333;
-            margin-bottom: 10px;
-        }
-        
-        .examples ul {
-            list-style: none;
-            padding-left: 0;
-        }
-        
-        .examples li {
-            padding: 5px 0;
-            color: #666;
-        }
-        
-        .examples li:before {
-            content: "• ";
-            color: #667eea;
-            font-weight: bold;
+
+        .examples h3 { color: var(--text); margin-bottom: 10px; font-size: 1.02em; }
+        .examples ul { list-style: none; padding-left: 0; display: flex; flex-wrap: wrap; gap: 10px 12px; }
+        .examples li { color: var(--muted); padding: 6px 10px; border-radius: 999px; background: rgba(255,255,255,0.12); border: 1px solid var(--input-border); }
+
+        /* Flash messages */
+        .alert { padding: 14px 16px; border-radius: 12px; margin-bottom: 16px; font-size: 14px; border: 1px solid var(--input-border); background: rgba(255,255,255,0.12); }
+        .alert-danger { background: rgba(220,53,69,0.15); color: #ffd8dd; border-color: rgba(220,53,69,0.35); }
+        .alert-success { background: rgba(40,167,69,0.15); color: #d7ffea; border-color: rgba(40,167,69,0.35); }
+        @media (prefers-color-scheme: light) {
+            .alert-danger { color: #721c24; }
+            .alert-success { color: #155724; }
         }
     </style>
 </head>
 <body>
     <div class="container">
         <h1>📈 Stock Forecaster</h1>
+        <div class="subtitle">View pre-computed forecasts for tracked assets</div>
         
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
                 {% for category, message in messages %}
-                    <div class="alert alert-{{ category }}" style="background: #f8d7da; color: #721c24; padding: 15px; border-radius: 5px; margin-bottom: 20px;">
+                    <div class="alert alert-danger">
                         {{ message }}
                     </div>
                 {% endfor %}
             {% endif %}
         {% endwith %}
         
-        <form action="/forecast" method="post">
+        <form action="/" method="post">
             <div class="form-group">
                 <label for="ticker">Stock Ticker Symbol</label>
                 <input type="text" id="ticker" name="ticker" value="AAPL" required 
                        placeholder="e.g., AAPL, MSFT, GOOGL">
-                <div class="help-text">Enter the stock symbol you want to forecast</div>
+                <div class="help-text">Select a ticker to view its latest forecast.</div>
             </div>
             
-            <div class="form-group">
-                <label for="days_history">Days of Historical Data</label>
-                <input type="number" id="days_history" name="days_history" value="90" 
-                       min="30" max="365" required>
-                <div class="help-text">More data generally leads to better predictions (30-365 days)</div>
-            </div>
-            
-            <div class="form-group">
-                <label for="forecast_horizon">Forecast Horizon</label>
-                <div style="display:flex; gap:10px; align-items:center;">
-                    <input type="number" id="forecast_horizon" name="forecast_horizon" value="7" 
-                           min="1" max="720" required style="flex:1;">
-                    <select id="horizon_unit" name="horizon_unit" style="padding:12px 15px; border:2px solid #e1e5e9; border-radius:8px;">
-                        <option value="days" selected>Days</option>
-                        <option value="hours">Hours</option>
-                    </select>
-                </div>
-                <div class="help-text">Choose days (1-30) or hours (1-72 recommended)</div>
-            </div>
-            
-            <button type="submit" class="submit-btn">🚀 Generate Forecast</button>
+            <button typeD="submit" class="submit-btn">🚀 View Latest Forecast</button>
         </form>
         
         <div class="examples">
-            <h3>Popular Stock Symbols</h3>
+            <h3>Tracked Stock Symbols</h3>
             <ul>
                 <li>AAPL - Apple Inc.</li>
                 <li>MSFT - Microsoft Corporation</li>
                 <li>GOOGL - Alphabet Inc.</li>
                 <li>TSLA - Tesla Inc.</li>
-                <li>AMZN - Amazon.com Inc.</li>
                 <li>BTC-USD - Bitcoin</li>
             </ul>
         </div>

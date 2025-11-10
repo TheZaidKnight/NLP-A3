@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitoring Dashboard</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; padding: 20px; background: #f4f7f6; color: #333; }
+        .container { max-width: 1200px; margin: 0 auto; background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        h1, h2 { text-align: center; color: #2c3e50; }
+        .nav { text-align: center; margin-bottom: 20px; }
+        .nav a { text-decoration: none; background: #5b7cfa; color: white; padding: 10px 15px; border-radius: 5px; margin: 0 5px; }
+        .chart-container { margin-top: 20px; border: 1px solid #ddd; border-radius: 8px; padding: 10px; }
+    </style>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <h1>Monitoring Dashboard</h1>
+        
+        <div class="nav">
+            <a href="/">Home (New Forecast)</a>
+            <a href="/dashboard">Monitoring Dashboard</a>
+            <a href="/portfolio">Portfolio</a>
+        </div>
+        
+        <form method="get" action="/dashboard" style="text-align: center; margin-bottom: 20px;">
+            <label for="ticker">Select Ticker:</label>
+            <select id="ticker" name="ticker" onchange="this.form.submit()">
+                {% for t in all_tickers %}
+                    <option value="{{ t }}" {% if t == selected_ticker %}selected{% endif %}>{{ t }}</option>
+                {% endfor %}
+            </select>
+        </form>
+        
+        <h2>Performance Over Time (MAE)</h2>
+        <div class="chart-container">
+            {{ performance_chart_html|safe }}
+        </div>
+        
+        <h2>Actual vs. Past Forecast (Error Overlay)</h2>
+        <div class="chart-container">
+            {{ monitoring_chart_html|safe }}
+        </div>
+    </div>
+</body>
+</html>

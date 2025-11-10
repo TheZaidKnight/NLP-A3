@@ -125,9 +125,15 @@ def create_dataset(dataset, time_step=1):
         dataY.append(dataset[i + time_step, 0])
     return np.array(dataX), np.array(dataY)
 
-def get_lstm_forecast(historical_data: pd.DataFrame, forecast_steps: int, export_dir: str | None = None):
+def get_lstm_forecast(historical_data: pd.DataFrame, 
+                      forecast_steps: int, 
+                      export_dir: str | None = None, 
+                      previous_model_path: str | None = None,
+                      previous_scaler_path: str | None = None):
     """
-    Trains an LSTM model with improved architecture and returns forecasts.
+    Trains or fine-tunes an LSTM model and returns forecasts.
+    
+    If previous_model_path is provided, it loads and fine-tunes the model.
     """
     try:
         close_prices = historical_data['Close'].values.reshape(-1,1)
@@ -137,39 +143,54 @@ def get_lstm_forecast(historical_data: pd.DataFrame, forecast_steps: int, export
             return np.full(forecast_steps, close_prices[-1][0])
         
         # 1. Scale the data
-        scaler = MinMaxScaler(feature_range=(0,1))
-        scaled_prices = scaler.fit_transform(close_prices)
+        if previous_scaler_path and os.path.exists(previous_scaler_path):
+            print(f"Loading existing scaler from {previous_scaler_path}")
+            with open(previous_scaler_path, 'rb') as f:
+                scaler = pickle.load(f)
+            scaled_prices = scaler.transform(close_prices)
+        else:
+            print("Creating and fitting new scaler.")
+            scaler = MinMaxScaler(feature_range=(0,1))
+            scaled_prices = scaler.fit_transform(close_prices)
         
         # 2. Create sequences
-        time_step = min(15, len(scaled_prices) // 3)  # Adaptive time step
+        time_step = min(15, len(scaled_prices) // 3)
         X, y = create_dataset(scaled_prices, time_step)
         
         if len(X) < 5:
-            print("Warning: Insufficient sequences for LSTM training")
+            print("Warning: Insufficient sequences for LSTM training/tuning")
             return np.full(forecast_steps, close_prices[-1][0])
         
-        # Reshape input to be [samples, time steps, features]
         X = X.reshape(X.shape[0], X.shape[1], 1)
         
-        # 3. Build improved LSTM Model
-        model = Sequential()
-        model.add(LSTM(100, return_sequences=True, input_shape=(time_step, 1)))
-        model.add(Dropout(0.2))
-        model.add(LSTM(100, return_sequences=True))
-        model.add(Dropout(0.2))
-        model.add(LSTM(50, return_sequences=False))
-        model.add(Dropout(0.2))
-        model.add(Dense(25))
-        model.add(Dense(1))
+        # 3. Build or Load LSTM Model
+        if previous_model_path and os.path.exists(previous_model_path):
+            print(f"Loading model from {previous_model_path} for fine-tuning...")
+            model = load_model(previous_model_path)
+            # Ensure the optimizer is re-compiled for fine-tuning
+            model.compile(optimizer='adam', loss='mean_squared_error', metrics=['mae'])
+            epochs = min(10, max(5, len(X) // 10)) # Fewer epochs for fine-tuning
+            print(f"Fine-tuning for {epochs} epochs...")
+        else:
+            print("Building new LSTM model...")
+            model = Sequential()
+            model.add(LSTM(100, return_sequences=True, input_shape=(time_step, 1)))
+            model.add(Dropout(0.2))
+            model.add(LSTM(100, return_sequences=True))
+            model.add(Dropout(0.2))
+            model.add(LSTM(50, return_sequences=False))
+            model.add(Dropout(0.2))
+            model.add(Dense(25))
+            model.add(Dense(1))
+            
+            model.compile(optimizer='adam', loss='mean_squared_error', metrics=['mae'])
+            epochs = min(50, max(10, len(X) // 2)) # Full training epochs
+            print(f"Training new model for {epochs} epochs...")
+
         
-        model.compile(optimizer='adam', loss='mean_squared_error', metrics=['mae'])
-        
-        # 4. Train the model with early stopping
-        early_stopping = EarlyStopping(monitor='loss', patience=10, restore_best_weights=True)
-        
-        # Use smaller batch size for better convergence
+        # 4. Train the model
+        early_stopping = EarlyStopping(monitor='loss', patience=5, restore_best_weights=True)
         batch_size = min(16, len(X))
-        epochs = min(50, max(10, len(X) // 2))  # Adaptive epochs
         
         model.fit(X, y, 
                  batch_size=batch_size, 
@@ -177,7 +198,8 @@ def get_lstm_forecast(historical_data: pd.DataFrame, forecast_steps: int, export
                  callbacks=[early_stopping],
                  verbose=0)
         
-        # 5. Make predictions
+        # 5. Make predictions (your existing logic is fine)
+        # ... (prediction logic) ...
         last_sequence = scaled_prices[-time_step:].reshape(1, time_step, 1)
         forecast_scaled = []
         
@@ -185,14 +207,13 @@ def get_lstm_forecast(historical_data: pd.DataFrame, forecast_steps: int, export
         for _ in range(forecast_steps):
             pred = model.predict(current_input, verbose=0)[0]
             forecast_scaled.append(pred)
-            # Reshape pred to be (1, 1, 1) and append to current_input, then trim
             new_input = np.append(current_input[:,1:,:], [[pred]], axis=1)
             current_input = new_input
 
         # 6. Inverse transform the predictions
         forecast = scaler.inverse_transform(forecast_scaled)
 
-        # Optional export
+        # 7. Export (your existing logic is fine, will overwrite old models)
         if export_dir:
             try:
                 os.makedirs(export_dir, exist_ok=True)
@@ -200,6 +221,7 @@ def get_lstm_forecast(historical_data: pd.DataFrame, forecast_steps: int, export
                 with open(os.path.join(export_dir, 'scaler.pkl'), 'wb') as f:
                     pickle.dump(scaler, f)
                 np.save(os.path.join(export_dir, 'forecast.npy'), forecast)
+                print(f"Successfully saved artifacts to {export_dir}")
             except Exception as _e:
                 print(f"Warning: failed to export LSTM artifacts: {_e}")
 
@@ -207,10 +229,8 @@ def get_lstm_forecast(historical_data: pd.DataFrame, forecast_steps: int, export
         
     except Exception as e:
         print(f"Error in LSTM forecasting: {e}")
-        # Fallback to simple moving average
         last_price = historical_data['Close'].iloc[-1]
         return np.full(forecast_steps, last_price)
-
 
 # --- Traditional Model: Moving Average Baseline ---
 def get_moving_average_forecast(historical_data: pd.DataFrame, forecast_steps: int, window: int = 7):
@@ -230,17 +250,29 @@ def get_moving_average_forecast(historical_data: pd.DataFrame, forecast_steps: i
 
 
 # --- Neural Model: GRU ---
-def get_gru_forecast(historical_data: pd.DataFrame, forecast_steps: int, export_dir: str | None = None):
+def get_gru_forecast(historical_data: pd.DataFrame, 
+                     forecast_steps: int, 
+                     export_dir: str | None = None,
+                     previous_model_path: str | None = None,
+                     previous_scaler_path: str | None = None):
     """
-    Trains a GRU model and returns forecasts similar to LSTM flow.
+    Trains or fine-tunes a GRU model and returns forecasts.
     """
     try:
         close_prices = historical_data['Close'].values.reshape(-1,1)
         if len(close_prices) < 20:
             return np.full(forecast_steps, close_prices[-1][0])
 
-        scaler = MinMaxScaler(feature_range=(0,1))
-        scaled_prices = scaler.fit_transform(close_prices)
+        # 1. Scale the data
+        if previous_scaler_path and os.path.exists(previous_scaler_path):
+            print(f"Loading existing scaler from {previous_scaler_path}")
+            with open(previous_scaler_path, 'rb') as f:
+                scaler = pickle.load(f)
+            scaled_prices = scaler.transform(close_prices)
+        else:
+            print("Creating and fitting new scaler.")
+            scaler = MinMaxScaler(feature_range=(0,1))
+            scaled_prices = scaler.fit_transform(close_prices)
 
         time_step = min(15, len(scaled_prices) // 3)
         X, y = create_dataset(scaled_prices, time_step)
@@ -249,21 +281,32 @@ def get_gru_forecast(historical_data: pd.DataFrame, forecast_steps: int, export_
 
         X = X.reshape(X.shape[0], X.shape[1], 1)
 
-        model = Sequential()
-        model.add(GRU(100, return_sequences=True, input_shape=(time_step, 1)))
-        model.add(Dropout(0.2))
-        model.add(GRU(50, return_sequences=False))
-        model.add(Dropout(0.2))
-        model.add(Dense(25))
-        model.add(Dense(1))
+        # 3. Build or Load GRU Model
+        if previous_model_path and os.path.exists(previous_model_path):
+            print(f"Loading model from {previous_model_path} for fine-tuning...")
+            model = load_model(previous_model_path)
+            model.compile(optimizer='adam', loss='mean_squared_error', metrics=['mae'])
+            epochs = min(10, max(5, len(X) // 10)) # Fewer epochs for fine-tuning
+            print(f"Fine-tuning for {epochs} epochs...")
+        else:
+            print("Building new GRU model...")
+            model = Sequential()
+            model.add(GRU(100, return_sequences=True, input_shape=(time_step, 1)))
+            model.add(Dropout(0.2))
+            model.add(GRU(50, return_sequences=False))
+            model.add(Dropout(0.2))
+            model.add(Dense(25))
+            model.add(Dense(1))
+            model.compile(optimizer='adam', loss='mean_squared_error', metrics=['mae'])
+            epochs = min(50, max(10, len(X) // 2)) # Full training epochs
+            print(f"Training new model for {epochs} epochs...")
 
-        model.compile(optimizer='adam', loss='mean_squared_error', metrics=['mae'])
-
-        early_stopping = EarlyStopping(monitor='loss', patience=10, restore_best_weights=True)
+        # 4. Train the model
+        early_stopping = EarlyStopping(monitor='loss', patience=5, restore_best_weights=True)
         batch_size = min(16, len(X))
-        epochs = min(50, max(10, len(X) // 2))
         model.fit(X, y, batch_size=batch_size, epochs=epochs, callbacks=[early_stopping], verbose=0)
 
+        # 5. Make predictions
         last_sequence = scaled_prices[-time_step:].reshape(1, time_step, 1)
         forecast_scaled = []
         current_input = last_sequence
@@ -275,7 +318,7 @@ def get_gru_forecast(historical_data: pd.DataFrame, forecast_steps: int, export_
 
         forecast = scaler.inverse_transform(forecast_scaled)
 
-        # Optional export
+        # 6. Export
         if export_dir:
             try:
                 os.makedirs(export_dir, exist_ok=True)
@@ -283,6 +326,7 @@ def get_gru_forecast(historical_data: pd.DataFrame, forecast_steps: int, export_
                 with open(os.path.join(export_dir, 'scaler.pkl'), 'wb') as f:
                     pickle.dump(scaler, f)
                 np.save(os.path.join(export_dir, 'forecast.npy'), forecast)
+                print(f"Successfully saved artifacts to {export_dir}")
             except Exception as _e:
                 print(f"Warning: failed to export GRU artifacts: {_e}")
 
@@ -290,7 +334,6 @@ def get_gru_forecast(historical_data: pd.DataFrame, forecast_steps: int, export_
     except Exception as _e:
         last_price = historical_data['Close'].iloc[-1]
         return np.full(forecast_steps, last_price)
-
 
 # --- Ensemble ---
 def get_ensemble_forecast(validation_components, future_components):

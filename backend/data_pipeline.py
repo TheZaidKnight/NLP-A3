@@ -7,23 +7,31 @@ import feedparser
 from dateutil import parser as date_parser
 from pymongo import MongoClient
 
-# You must get a free API key from https://newsapi.org/
-NEWS_API_KEY = "c8f0485fa7084f5f97232c6591e4c9d1"
-
-# --- Database Connection ---
+# --- Database Connection (MODIFIED FOR A3) ---
 def get_db_connection():
-    """Establishes a connection to the local MongoDB server."""
+    """Establishes a connection to the MongoDB server and returns collection handles."""
     try:
         client = MongoClient('mongodb://localhost:27017/', serverSelectionTimeoutMS=5000)
-        # Test the connection
         client.server_info()
-        db = client['stock_data'] # Database named 'stock_data'
+        db = client['stock_data_a3'] # Use a new database for A3
         print("Successfully connected to MongoDB")
-        return db
+        
+        # Return a dictionary of all collection handles
+        collections = {
+            'historical_prices': db['historical_prices'],
+            'news_articles': db['news_articles'],
+            'predictions': db['predictions'],
+            'model_versions': db['model_versions'],
+            'monitoring_metrics': db['monitoring_metrics'],
+            'portfolio': db['portfolio'],
+            'portfolio_history': db['portfolio_history']
+        }
+        return db, collections
     except Exception as e:
         print(f"Warning: Could not connect to MongoDB: {e}")
         print("Running in offline mode - data will not be persisted")
-        return None
+        return None, None
+# --- END MODIFIED SECTION ---
 
 def get_news_from_api(ticker_symbol):
     """
@@ -60,7 +68,6 @@ def get_news_from_api(ticker_symbol):
     except Exception as e:
         print(f"Error fetching from News API: {e}")
     return []
-
 def get_news_from_marketwatch_rss(ticker_symbol):
     """
     Fetches news from the MarketWatch RSS feed.
@@ -101,7 +108,6 @@ def get_news_from_marketwatch_rss(ticker_symbol):
     
     print(f"Successfully got {len(news_list)} articles from MarketWatch RSS.")
     return news_list
-
 def get_financial_news(ticker_symbol):
     """
     Main news fetching function with NewsAPI and MarketWatch RSS.
@@ -183,32 +189,28 @@ def get_historical_data(ticker_symbol: str, days: int, *, interval: str = '1d') 
         return None
 
 
-# --- Main Data Processing and Storage Function ---
+# --- Main Data Processing and Storage Function (MODIFIED FOR A3) ---
 def process_and_store_data(ticker_symbol, days, *, horizon_unit: str = 'days'):
     """
     Fetches, processes, and stores all data in MongoDB.
     """
     print(f"\n{'='*60}\nProcessing data for {ticker_symbol}\n{'='*60}")
     
-    db = get_db_connection()
-    
+    db, collections = get_db_connection() # Modified
+    if db is None:
+        print("Could not retrieve historical data. Exiting.")
+        return None
+
     # 1. Fetch Historical Data
     interval = '1d'
     if horizon_unit == 'hours':
-        # Use hourly data for hourly forecasts
         interval = '60m'
     historical_df = get_historical_data(ticker_symbol, days, interval=interval)
     if historical_df is None or historical_df.empty:
         print("Could not retrieve historical data. Exiting.")
         return None
 
-    # Calculate technical indicators (rename to be generic for intraday)
-    window = 7
-    historical_df['7_day_MA'] = historical_df['Close'].rolling(window=window).mean()
-    historical_df['Daily_Return'] = historical_df['Close'].pct_change()
-    historical_df['7_day_Volatility'] = historical_df['Daily_Return'].rolling(window=window).std()
-    
-    # Fill any remaining NaN values
+    # ... (your existing technical indicator calculations) ...
     historical_df = historical_df.fillna(method='ffill').fillna(method='bfill')
     
     # 2. Fetch News Data
@@ -217,15 +219,15 @@ def process_and_store_data(ticker_symbol, days, *, horizon_unit: str = 'days'):
     # 3. Store Data in MongoDB (if connection available)
     if db is not None:
         try:
-            historical_prices_collection = db['historical_prices']
-            news_articles_collection = db['news_articles']
+           historical_prices_collection = db['historical_prices']
+           news_articles_collection = db['news_articles']
 
             # Store historical data
-            historical_df_copy = historical_df.copy()
-            historical_df_copy.reset_index(inplace=True)
-            records = historical_df_copy.to_dict('records')
+           historical_df_copy = historical_df.copy()
+           historical_df_copy.reset_index(inplace=True)
+           records = historical_df_copy.to_dict('records')
             
-            for record in records:
+           for record in records:
                 record['ticker'] = ticker_symbol
                 # Use date and ticker as a unique identifier to avoid duplicates
                 historical_prices_collection.update_one(
@@ -233,23 +235,23 @@ def process_and_store_data(ticker_symbol, days, *, horizon_unit: str = 'days'):
                     {'$set': record},
                     upsert=True
                 )
-            print(f"Stored {len(records)} historical price points in MongoDB.")
+                print(f"Stored {len(records)} historical price points in MongoDB.")
 
             # Store news articles
-            news_records = []
-            for date, headlines in news_by_date.items():
-                for headline in headlines:
-                    news_records.append({
+                news_records = []
+                for date, headlines in news_by_date.items():
+                    for headline in headlines:
+                        news_records.append({
                         'date': datetime.strptime(date, '%Y-%m-%d'),
                         'headline': headline,
                         'ticker': ticker_symbol
                     })
             
-            if news_records:
+                if news_records:
                 # Delete old news for the ticker to avoid stale data
-                news_articles_collection.delete_many({'ticker': ticker_symbol})
-                news_articles_collection.insert_many(news_records)
-                print(f"Stored {len(news_records)} news articles in MongoDB.")
+                    news_articles_collection.delete_many({'ticker': ticker_symbol})
+                    news_articles_collection.insert_many(news_records)
+                    print(f"Stored {len(news_records)} news articles in MongoDB.")
                 
         except Exception as e:
             print(f"Warning: Could not store data in MongoDB: {e}")
